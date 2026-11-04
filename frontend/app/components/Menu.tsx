@@ -3,6 +3,7 @@
 import type { Room } from "../lib/chat-data";
 import type { User } from "../lib/users";
 import Avatar from "./Avatar";
+import { userStyles } from "../lib/user-styles";
 
 type MenuProps = {
   user: User;
@@ -28,7 +29,7 @@ export default function Menu({ user, room, availableRooms, members, onSelectRoom
       </nav>
       <section className="members" aria-labelledby="members-title">
         <h2 className="section-label" id="members-title">Dans ce salon <span>{members.length}</span></h2>
-        <ul>{members.map((member) => <li key={member.id}><div className="member-avatar"><Avatar name={member.username} /><span className="member-status" /></div><span>{member.username}{member.id === user.id && <small>vous</small>}{member.role === "staff" && <small>staff</small>}</span></li>)}</ul>
+        <ul>{members.map((member) => <li key={member.id}><div className="member-avatar"><Avatar userStyle={userStyles[member.id]} /><span className="member-status" /></div><span>{member.username}{member.id === user.id && <small>vous</small>}{member.role === "staff" && <small>staff</small>}</span></li>)}</ul>
       </section>
       <div className="sidebar-footer"><span className="status-dot" /> Un endroit pour avancer ensemble.</div>
     </aside>
