@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../contexts/auth-context";
 
@@ -15,7 +15,7 @@ export default function LoginPage() {
     if (!isLoading && user) router.replace("/");
   }, [isLoading, user, router]);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     if (!login(username, password)) setError("Nom d’utilisateur ou mot de passe incorrect.");

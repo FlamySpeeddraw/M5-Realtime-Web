@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type SubmitEvent } from "react";
 import { initialMessages, type Message, type Room } from "../lib/chat-data";
 import { users, type User } from "../lib/users";
 import Avatar from "./Avatar";
+import { userStyles } from "../lib/user-styles";
 
 type SalonProps = { user: User; room: Room; memberCount: number };
 
@@ -13,7 +14,7 @@ export default function Salon({ user, room, memberCount }: SalonProps) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const draft = drafts[room.id] ?? "";
 
-  function sendMessage(event: FormEvent<HTMLFormElement>) {
+  function sendMessage(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft.trim() || (room.staffOnly && user.role !== "staff")) return;
     const message: Message = {
@@ -39,7 +40,7 @@ export default function Salon({ user, room, memberCount }: SalonProps) {
           const username = author?.username ?? "Utilisateur inconnu";
           return (
             <article className="message" key={message.id}>
-              <Avatar name={username} />
+              <Avatar userStyle={userStyles[message.auteur]} />
               <div className="message-body">
                 <div className="message-meta">
                   <strong>{username}</strong>
