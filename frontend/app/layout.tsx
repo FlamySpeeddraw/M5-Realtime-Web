@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import "./globals.css";
+import { AuthProvider } from "./contexts/auth-context";
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fr">
-      <body>{children}</body>
+      <body><AuthProvider>{children}</AuthProvider></body>
     </html>
   );
 }
