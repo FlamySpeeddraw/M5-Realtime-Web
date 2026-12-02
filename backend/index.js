@@ -42,15 +42,33 @@ io.use((socket, next) => {
   }
   socket.data.user = user;
   socket.data.exp = exp;
+  connections.set(user.id, (connections.get(user.id) ?? 0) + 1);
+  function release() {
+    socket.conn.off("close", release);
+    socket.off("disconnect", release);
+    const count = connections.get(user.id) - 1;
+    if (count) connections.set(user.id, count);
+    else connections.delete(user.id);
+  }
+  socket.conn.once("close", release);
+  socket.once("disconnect", release);
   next();
 });
 
 
-const rooms = new Map(catalogRooms.map((room) => [room.id, { ...room, messages: [] }]));
+const epoch = randomUUID();
+const historySize = Number(process.env.HISTORY_SIZE ?? 50);
+if (!Number.isSafeInteger(historySize) || historySize < 1 || historySize > 1000) throw new Error("HISTORY_SIZE doit être compris entre 1 et 1000.");
+const rooms = new Map(catalogRooms.map((room) => [room.id, { messages: [], latest: 0 }]));
 const channel = (room) => "chat:" + room;
 const ok = (data) => ({ ok: true, data });
 const fail = (code, message) => ({ ok: false, code, message });
-let nextMessageNum = 1;
+const recentSends = new Map();
+const retryWindow = 10 * 60_000;
+setInterval(() => {
+  const cutoff = Date.now() - retryWindow;
+  for (const [key, message] of recentSends) if (message.date <= cutoff) recentSends.delete(key);
+}, 60_000).unref();
 
 function roomError(socket, id) {
   if (typeof id !== "string") return fail("INVALID_PAYLOAD", "Salon requis.");
@@ -69,36 +87,37 @@ function publishPresence(id) {
 }
 
 io.on("connection", (socket) => {
-  const { id: userId } = socket.data.user;
-  connections.set(userId, (connections.get(userId) ?? 0) + 1);
   installValidation(socket, fail);
   const expiration = setTimeout(() => {
     socket.emit("session:expired");
     socket.disconnect(true);
   }, socket.data.exp * 1000 - Date.now());
-  socket.once("disconnect", () => {
-    clearTimeout(expiration);
-    const count = connections.get(userId) - 1;
-    if (count) connections.set(userId, count);
-    else connections.delete(userId);
-  });
+  socket.once("disconnect", () => clearTimeout(expiration));
   socket.on("disconnecting", () => {
     const affected = [...socket.rooms].filter((room) => room.startsWith("chat:"));
     queueMicrotask(() => affected.forEach((room) => publishPresence(room.slice(5))));
   });
   socket.on("typing:start", (payload) => {
-    const id = payload?.room;
+    const id = payload.room;
     if (roomError(socket, id) || !socket.rooms.has(channel(id))) return;
     socket.to(channel(id)).volatile.emit("typing:update", { room: id, userId: socket.data.user.id });
   });
 
   socket.on("room:join", (payload, ack) => {
     if (typeof ack !== "function") return;
-    const id = payload?.room;
+    const { room: id, cursor } = payload;
     const error = roomError(socket, id);
     if (error) return ack(error);
     socket.join(channel(id));
-    ack(ok({ messages: rooms.get(id).messages, present: present(id) }));
+    const { messages, latest } = rooms.get(id);
+    const canResume = cursor?.epoch === epoch && cursor.after <= latest &&
+      cursor.after >= (messages[0]?.num ?? 1) - 1;
+    ack(ok({
+      mode: canResume ? "resume" : "snapshot",
+      epoch,
+      messages: canResume ? messages.filter(({ num }) => num > cursor.after) : messages,
+      present: present(id),
+    }));
     publishPresence(id);
   });
 
@@ -114,21 +133,26 @@ io.on("connection", (socket) => {
 
   socket.on("message:send", (payload, ack) => {
     if (typeof ack !== "function") return;
-    const { room: id, text } = payload ?? {};
-    if (typeof text !== "string" || !text.trim() || text.trim().length > 2000) {
-      return ack(fail("INVALID_PAYLOAD", "Message invalide."));
-    }
+    const { room: id, text, clientId } = payload;
     const error = roomError(socket, id);
     if (error) return ack(error);
     if (!socket.rooms.has(channel(id))) return ack(fail("NOT_JOINED", "Rejoignez le salon avant d’écrire."));
 
+    const key = JSON.stringify([socket.data.user.id, id, clientId]);
+    const existing = recentSends.get(key);
+    if (existing && existing.date > Date.now() - retryWindow) {
+      if (existing.text !== text.trim()) return ack(fail("CLIENT_ID_CONFLICT", "Cet identifiant désigne déjà un autre message."));
+      return ack(ok({ message: existing }));
+    }
+    if (recentSends.size >= 30000 && !existing) return ack(fail("SERVER_BUSY", "Trop d’envois récents. Réessayez dans un instant."));
+    const room = rooms.get(id);
     const message = {
-      id: randomUUID(), num: nextMessageNum++, salon: id,
+      id: randomUUID(), num: ++room.latest, salon: id,
       auteur: socket.data.user.id, text: text.trim(), date: Date.now(),
     };
-    const history = rooms.get(id).messages;
-    history.push(message);
-    if (history.length > 50) history.shift();
+    recentSends.set(key, message);
+    room.messages.push(message);
+    if (room.messages.length > historySize) room.messages.shift();
     io.to(channel(id)).emit("message:new", message);
     ack(ok({ message }));
   });

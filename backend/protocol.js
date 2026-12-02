@@ -1,10 +1,12 @@
 const room = (value) => typeof value === "string" && /^[a-z][a-z0-9-]{0,31}$/.test(value);
 const messageText = (value) => typeof value === "string" && value.length <= 2000 && Boolean(value.trim());
+const uuid = (value) => typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
+const sequence = (value) => Number.isSafeInteger(value) && value >= 0;
 const schemas = {
-  "room:join": { room },
+  "room:join": { room, cursor: { optional: true, check: (value) => Boolean(validate({ epoch: uuid, after: sequence }, value)) } },
   "room:leave": { room },
   "typing:start": { room },
-  "message:send": { room, text: messageText },
+  "message:send": { room, text: messageText, clientId: uuid },
 };
 
 function validate(schema, payload) {
@@ -12,7 +14,9 @@ function validate(schema, payload) {
   const keys = Object.keys(payload);
   if (keys.some((key) => !Object.hasOwn(schema, key))) return;
   const validated = {};
-  for (const [field, check] of Object.entries(schema)) {
+  for (const [field, rule] of Object.entries(schema)) {
+    if (rule.optional && !Object.hasOwn(payload, field)) continue;
+    const check = rule.check ?? rule;
     if (!Object.hasOwn(payload, field) || !check(payload[field])) return;
     validated[field] = payload[field];
   }
