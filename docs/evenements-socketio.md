@@ -28,3 +28,5 @@ La présence est calculée par utilisateur à partir des sockets du salon. Le se
 3. Un texte vide reçoit INVALID_PAYLOAD. Un texte valide vers un salon autorisé mais pas rejoint reçoit NOT_JOINED. Les deux refus laissent l’historique intact.
 
 Les événements de note et de reprise pourront être ajoutés séparément. Le support commun 03-exercices-application-enonce.md n’est pas fourni. Les noms et formats ci-dessus font référence pour ce dépôt.
+
+Le contrat HTTP et le handshake authentifié sont décrits dans [Authentification](./authentification.md).

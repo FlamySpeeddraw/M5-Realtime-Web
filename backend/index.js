@@ -3,13 +3,36 @@ const { createServer } = require("node:http");
 const { Server } = require("socket.io");
 const { randomUUID } = require("node:crypto");
 const { users, rooms: catalogRooms } = require("../shared/catalog.json");
+const { login, verify } = require("./auth");
 
-const server = createServer(express());
-const io = new Server(server, { maxHttpBufferSize: 16 * 1024 });
+const origins = new Set((process.env.ALLOWED_ORIGINS ?? "http://localhost:3000,http://127.0.0.1:3000").split(",").map((origin) => origin.trim()).filter(Boolean));
+const originAllowed = (origin) => origin === undefined || origins.has(origin);
+const app = express();
+app.post("/api/login", (req, res, next) => {
+  if (!originAllowed(req.headers.origin)) return res.status(403).json({ message: "Origine refusée." });
+  if (!req.is("application/json")) return res.status(415).json({ message: "Un corps JSON est requis." });
+  next();
+}, express.json({ limit: "2kb" }), login);
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  const status = [400, 413, 415].includes(error.status) ? error.status : 500;
+  res.status(status).json({ message: status === 500 ? "Connexion indisponible." : "Corps de requête invalide." });
+});
+const server = createServer(app);
+const io = new Server(server, {
+  maxHttpBufferSize: 16 * 1024,
+  cors: { origin: [...origins] },
+  allowRequest: (req, callback) => callback(null, originAllowed(req.headers.origin)),
+});
 io.use((socket, next) => {
-  const user = users.find(({ id }) => id === socket.handshake.auth.userId);
-  if (!user) return next(new Error("Compte de démonstration inconnu."));
+  const { user, exp, expired } = verify(socket.handshake.auth.token);
+  if (!user) {
+    const error = new Error(expired ? "Votre session a expiré." : "Session invalide.");
+    error.data = { code: expired ? "AUTH_EXPIRED" : "AUTH_INVALID" };
+    return next(error);
+  }
   socket.data.user = user;
+  socket.data.exp = exp;
   next();
 });
 
@@ -37,6 +60,11 @@ function publishPresence(id) {
 }
 
 io.on("connection", (socket) => {
+  const expiration = setTimeout(() => {
+    socket.emit("session:expired");
+    socket.disconnect(true);
+  }, socket.data.exp * 1000 - Date.now());
+  socket.once("disconnect", () => clearTimeout(expiration));
   socket.on("disconnecting", () => {
     const affected = [...socket.rooms].filter((room) => room.startsWith("chat:"));
     queueMicrotask(() => affected.forEach((room) => publishPresence(room.slice(5))));

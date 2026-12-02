@@ -7,10 +7,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   async rewrites() {
+    const backend = process.env.BACKEND_URL ?? "http://localhost:3001";
     return [{
       source: "/socket.io/:path*",
-      destination: (process.env.BACKEND_URL ?? "http://localhost:3001") + "/socket.io/",
-    }];
+      destination: backend + "/socket.io/",
+    }, { source: "/api/login", destination: backend + "/api/login" }];
   },
 };
 

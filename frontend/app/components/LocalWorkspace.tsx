@@ -14,14 +14,14 @@ import { rooms } from "../lib/chat-data";
 import { users, type User } from "../lib/users";
 
 export default function Home() {
-  const { user, isLoading, logout } = useAuth();
+  const { user, token, logout } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
-    if (!isLoading && !user) router.replace("/login");
-  }, [isLoading, user, router]);
+    if (!user) router.replace("/login");
+  }, [user, router]);
 
-  if (!user) {
+  if (!user || !token) {
     return (
       <main className="login-page">
         <section className="login-card" aria-labelledby="session-title">
@@ -33,11 +33,11 @@ export default function Home() {
       </main>
     );
   }
-  return <ChatWorkspace key={user.id} user={user} logout={logout} />;
+  return <ChatWorkspace key={user.id} user={user} token={token} logout={logout} />;
 }
 
-function ChatWorkspace({ user, logout }: { user: User; logout: () => void }) {
-  const { socket, status } = useSocket(user.id);
+function ChatWorkspace({ user, token, logout }: { user: User; token: string; logout: (notice?: string) => void }) {
+  const { socket, status } = useSocket(token, logout);
   const [activeRoom, setActiveRoom] = useState("general");
   const availableRooms = rooms.filter((item) => !item.staffOnly || user.role === "staff");
   const room = availableRooms.find((item) => item.id === activeRoom) ?? availableRooms[0];
@@ -47,7 +47,7 @@ function ChatWorkspace({ user, logout }: { user: User; logout: () => void }) {
 
   return (
     <div className="app-shell">
-      <Header user={user} logout={logout} status={status} />
+      <Header user={user} logout={() => logout()} status={status} />
       <div className="workspace">
         <Menu user={user} room={room} availableRooms={availableRooms} members={members} onSelectRoom={setActiveRoom} />
         <main className="main-content">

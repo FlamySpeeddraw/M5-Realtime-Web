@@ -1,56 +1,56 @@
 "use client";
 
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { accounts, users, type User } from "../lib/users";
+import type { User } from "../lib/users";
 
+type Session = { user: User; token: string; expiresAt: number };
 type AuthContextValue = {
   user: User | null;
-  isLoading: boolean;
-  login: (username: string, password: string) => boolean;
-  logout: () => void;
+  token: string | null;
+  notice: string;
+  login: (username: string, password: string) => Promise<string | undefined>;
+  logout: (notice?: string) => void;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
-const sessionKey = "collectif-user-id";
-const sessionEvent = "collectif-auth-change";
-
-function subscribe(callback: () => void) {
-  window.addEventListener(sessionEvent, callback);
-  window.addEventListener("storage", callback);
-  return () => {
-    window.removeEventListener(sessionEvent, callback);
-    window.removeEventListener("storage", callback);
-  };
-}
-
-function getSessionId() {
-  return sessionStorage.getItem(sessionKey);
-}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const userId = useSyncExternalStore(subscribe, getSessionId, () => null);
-  const isReady = useSyncExternalStore(subscribe, () => true, () => false);
-  const user = users.find((item) => item.id === userId) ?? null;
+  const [session, setSession] = useState<Session | null>(null);
+  const [notice, setNotice] = useState("");
 
-  function login(username: string, password: string) {
-    const account = accounts.find((item) => item.username.toLowerCase() === username.trim().toLowerCase() && item.password === password);
-    if (!account) return false;
-    sessionStorage.setItem(sessionKey, account.id);
-    window.dispatchEvent(new Event(sessionEvent));
-    router.replace("/");
-    return true;
-  }
-
-  function logout() {
-    sessionStorage.removeItem(sessionKey);
-    window.dispatchEvent(new Event(sessionEvent));
+  const logout = useCallback((message = "") => {
+    setSession(null);
+    setNotice(message);
     router.replace("/login");
+  }, [router]);
+
+  useEffect(() => {
+    if (!session) return;
+    const timer = window.setTimeout(() => logout("Votre session a expiré. Reconnectez-vous."), session.expiresAt - Date.now());
+    return () => window.clearTimeout(timer);
+  }, [session, logout]);
+
+  async function login(username: string, password: string) {
+    try {
+      const response = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      const result = await response.json();
+      if (!response.ok) return result.message as string;
+      setSession(result);
+      setNotice("");
+      router.replace("/");
+    } catch {
+      return "Le serveur de connexion est indisponible.";
+    }
   }
 
   return (
-    <AuthContext.Provider value={{ user, isLoading: !isReady, login, logout }}>
+    <AuthContext.Provider value={{ user: session?.user ?? null, token: session?.token ?? null, notice, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

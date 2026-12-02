@@ -5,20 +5,23 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "../contexts/auth-context";
 
 export default function LoginPage() {
-  const { user, isLoading, login } = useAuth();
+  const { user, notice, login } = useAuth();
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    if (!isLoading && user) router.replace("/");
-  }, [isLoading, user, router]);
+    if (user) router.replace("/");
+  }, [user, router]);
 
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    if (!login(username, password)) setError("Nom d’utilisateur ou mot de passe incorrect.");
+    setPending(true);
+    setError(await login(username, password) ?? "");
+    setPending(false);
   }
 
   return (
@@ -34,7 +37,8 @@ export default function LoginPage() {
           <label htmlFor="password">Mot de passe</label>
           <input id="password" name="password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Votre mot de passe" aria-describedby={error ? "login-error" : undefined} aria-invalid={!!error} />
           {error && <p className="login-error" id="login-error" role="alert">{error}</p>}
-          <button className="send-button" type="submit">Se connecter <span aria-hidden="true">↗</span></button>
+          {notice && <p role="status">{notice}</p>}
+          <button className="send-button" type="submit" disabled={pending}>Se connecter <span aria-hidden="true">↗</span></button>
         </form>
       </section>
     </main>

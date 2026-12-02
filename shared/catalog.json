@@ -1,9 +1,8 @@
 {
   "users": [
-    { "id": "1", "username": "Sacha", "role": "staff" },
-    { "id": "2", "username": "Emma", "role": "user" },
-    { "id": "3", "username": "Lucas", "role": "user" },
-    { "id": "4", "username": "Jade", "role": "staff" }
+    { "id": "1", "username": "alice", "role": "staff" },
+    { "id": "2", "username": "bob", "role": "user" },
+    { "id": "3", "username": "carol", "role": "user" }
   ],
   "rooms": [
     { "id": "general", "name": "general", "description": "Le point de rencontre de toute l’équipe", "staffOnly": false },
