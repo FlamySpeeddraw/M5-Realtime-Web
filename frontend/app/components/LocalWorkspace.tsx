@@ -52,7 +52,7 @@ function ChatWorkspace({ user, token, availableRooms, logout }: { user: User; to
         <Menu user={user} room={room} availableRooms={availableRooms} members={members} onSelectRoom={setActiveRoom} />
         <main className="main-content">
           <Salon user={user} room={room} memberCount={members.length} discussion={discussion} typing={typing} />
-          <Note user={user} room={room} />
+          <Note room={room} discussion={discussion} />
         </main>
       </div>
     </div>

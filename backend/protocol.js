@@ -7,6 +7,7 @@ const schemas = {
   "room:leave": { room },
   "typing:start": { room },
   "message:send": { room, text: messageText, clientId: uuid },
+  "note:update": { room, baseVersion: uuid, text: (value) => typeof value === "string" && value.length <= 2000 },
 };
 
 function validate(schema, payload) {

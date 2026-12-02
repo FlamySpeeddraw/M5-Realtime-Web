@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
-import type { Message } from "./chat-data";
+import type { Message, NoteData } from "./chat-data";
 
 export type Ack<T> = { ok: true; data: T } | { ok: false; code: string; message: string };
-type Joined = { mode: "snapshot" | "resume"; epoch: string; messages: Message[]; present: string[] };
+type Joined = { mode: "snapshot" | "resume"; epoch: string; messages: Message[]; present: string[]; note: NoteData };
+type NoteAck = Ack<{ note: NoteData }> & { note?: NoteData };
 type RoomState = {
   id: string; messages: Message[]; present: string[]; ready: boolean;
   error?: string; latest?: Message; recovery?: string; epoch?: string; after: number;
+  note?: NoteData; noteAnnouncement?: string;
 };
 
 function merge(previous: Message[], incoming: Message[]) {
@@ -19,6 +21,7 @@ function merge(previous: Message[], incoming: Message[]) {
 
 export function useRoom(socket: Socket, room: string) {
   const cache = useRef(new Map<string, RoomState>());
+  const acceptNote = useRef<(note: NoteData, base: string, remote: boolean) => void>(undefined);
   const [state, setState] = useState<RoomState>();
   const current = state?.id === room ? state : undefined;
 
@@ -46,10 +49,11 @@ export function useRoom(socket: Socket, room: string) {
           update({ error: error || ack.ok ? "Le salon ne répond pas." : ack.message });
           return;
         }
-        const { epoch, mode, messages, present } = ack.data;
+        const { epoch, mode, messages, present, note } = ack.data;
         const combined = merge(mode === "resume" ? snapshot.messages : [], [...messages, ...buffered]);
         update({
           messages: combined, epoch, after: combined.at(-1)?.num ?? 0, present, ready: true,
+          note, noteAnnouncement: snapshot.note && snapshot.note.version !== note.version ? note.version : undefined,
           recovery: mode === "resume" && messages.length ? `${messages.length} message(s) récupéré(s).`
             : mode === "snapshot" && cursor ? "Historique du salon rechargé." : undefined,
         });
@@ -67,6 +71,14 @@ export function useRoom(socket: Socket, room: string) {
     function onPresence(event: { room: string; present: string[] }) {
       if (event.room === room && snapshot.ready) update({ present: event.present });
     }
+    function onNote(note: NoteData) {
+      if (note.salon === room && snapshot.ready) update({ note, noteAnnouncement: note.version });
+    }
+    acceptNote.current = (note, base, remote) => {
+      if (active && note.salon === room && snapshot.ready && snapshot.note?.version === base) {
+        update({ note, noteAnnouncement: remote ? note.version : undefined });
+      }
+    };
     function onDisconnect() {
       attempt++;
       waiting = false;
@@ -76,6 +88,7 @@ export function useRoom(socket: Socket, room: string) {
     socket.on("disconnect", onDisconnect);
     socket.on("message:new", onMessage);
     socket.on("presence:update", onPresence);
+    socket.on("note:changed", onNote);
     if (socket.connected) join();
     return () => {
       active = false;
@@ -83,6 +96,8 @@ export function useRoom(socket: Socket, room: string) {
       socket.off("disconnect", onDisconnect);
       socket.off("message:new", onMessage);
       socket.off("presence:update", onPresence);
+      socket.off("note:changed", onNote);
+      acceptNote.current = undefined;
       if (socket.connected) socket.emit("room:leave", { room });
     };
   }, [socket, room]);
@@ -98,8 +113,23 @@ export function useRoom(socket: Socket, room: string) {
     }
   }
 
+  const ready = current?.ready ?? false;
+  const saveNote = useCallback(async (text: string, baseVersion: string): Promise<NoteAck> => {
+    const apply = acceptNote.current;
+    if (!socket.connected || !ready) return { ok: false, code: "OFFLINE", message: "Note indisponible." };
+    try {
+      const ack: NoteAck = await socket.timeout(3000).emitWithAck("note:update", { room, text, baseVersion });
+      if (ack.ok) apply?.(ack.data.note, baseVersion, false);
+      else if (ack.note) apply?.(ack.note, baseVersion, true);
+      return ack;
+    } catch {
+      return { ok: false, code: "TIMEOUT", message: "Aucune confirmation. Votre brouillon est conservé." };
+    }
+  }, [socket, room, ready]);
+
   return {
     latest: current?.latest, present: current?.ready ? current.present : [],
     messages: current?.messages ?? [], ready: current?.ready ?? false, recovery: current?.recovery, error: current?.error, send,
+    note: current?.note, noteAnnouncement: current?.noteAnnouncement, saveNote,
   };
 }

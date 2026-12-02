@@ -59,7 +59,9 @@ io.use((socket, next) => {
 const epoch = randomUUID();
 const historySize = Number(process.env.HISTORY_SIZE ?? 50);
 if (!Number.isSafeInteger(historySize) || historySize < 1 || historySize > 1000) throw new Error("HISTORY_SIZE doit être compris entre 1 et 1000.");
-const rooms = new Map(catalogRooms.map((room) => [room.id, { messages: [], latest: 0 }]));
+const rooms = new Map(catalogRooms.map(({ id }) => [id, {
+  messages: [], latest: 0, note: { salon: id, text: "", version: randomUUID() },
+}]));
 const channel = (room) => "chat:" + room;
 const ok = (data) => ({ ok: true, data });
 const fail = (code, message) => ({ ok: false, code, message });
@@ -109,7 +111,7 @@ io.on("connection", (socket) => {
     const error = roomError(socket, id);
     if (error) return ack(error);
     socket.join(channel(id));
-    const { messages, latest } = rooms.get(id);
+    const { messages, latest, note } = rooms.get(id);
     const canResume = cursor?.epoch === epoch && cursor.after <= latest &&
       cursor.after >= (messages[0]?.num ?? 1) - 1;
     ack(ok({
@@ -117,6 +119,7 @@ io.on("connection", (socket) => {
       epoch,
       messages: canResume ? messages.filter(({ num }) => num > cursor.after) : messages,
       present: present(id),
+      note,
     }));
     publishPresence(id);
   });
@@ -155,6 +158,22 @@ io.on("connection", (socket) => {
     if (room.messages.length > historySize) room.messages.shift();
     io.to(channel(id)).emit("message:new", message);
     ack(ok({ message }));
+  });
+
+  socket.on("note:update", ({ room: id, baseVersion, text }, ack) => {
+    if (typeof ack !== "function") return;
+    const error = roomError(socket, id);
+    if (error) return ack(error);
+    if (!socket.rooms.has(channel(id))) return ack(fail("NOT_JOINED", "Rejoignez le salon avant de modifier la note."));
+    const room = rooms.get(id);
+    if (room.note.version !== baseVersion) {
+      return ack({ ...fail("NOTE_CONFLICT", "La note a été modifiée entre-temps."), note: room.note });
+    }
+    if (text !== room.note.text) {
+      room.note = { salon: id, text, version: randomUUID(), auteur: socket.data.user.id, date: Date.now() };
+      socket.to(channel(id)).emit("note:changed", room.note);
+    }
+    ack(ok({ note: room.note }));
   });
 });
 
