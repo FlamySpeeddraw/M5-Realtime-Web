@@ -7,6 +7,7 @@ import Menu from "./Menu";
 import Note from "./Note";
 import Salon from "./Salon";
 import { useAuth } from "../contexts/auth-context";
+import { useTyping } from "../lib/use-typing";
 import { useRoom } from "../lib/use-room";
 import { useSocket } from "../lib/use-socket";
 import { rooms } from "../lib/chat-data";
@@ -41,7 +42,8 @@ function ChatWorkspace({ user, logout }: { user: User; logout: () => void }) {
   const availableRooms = rooms.filter((item) => !item.staffOnly || user.role === "staff");
   const room = availableRooms.find((item) => item.id === activeRoom) ?? availableRooms[0];
   const discussion = useRoom(socket, room.id);
-  const members = users.filter((member) => !room.staffOnly || member.role === "staff");
+  const members = users.filter((member) => discussion.present.includes(member.id));
+  const typing = useTyping(socket, room.id, user.id, discussion.present, discussion.ready);
 
   return (
     <div className="app-shell">
@@ -49,7 +51,7 @@ function ChatWorkspace({ user, logout }: { user: User; logout: () => void }) {
       <div className="workspace">
         <Menu user={user} room={room} availableRooms={availableRooms} members={members} onSelectRoom={setActiveRoom} />
         <main className="main-content">
-          <Salon user={user} room={room} memberCount={members.length} discussion={discussion} />
+          <Salon user={user} room={room} memberCount={members.length} discussion={discussion} typing={typing} />
           <Note user={user} room={room} />
         </main>
       </div>

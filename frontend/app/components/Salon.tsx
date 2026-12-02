@@ -3,13 +3,14 @@
 import { useState, type SubmitEvent } from "react";
 import type { Room } from "../lib/chat-data";
 import { users, type User } from "../lib/users";
+import type { useTyping } from "../lib/use-typing";
 import type { useRoom } from "../lib/use-room";
 import Avatar from "./Avatar";
 import { userStyles } from "../lib/user-styles";
 
-type SalonProps = { user: User; room: Room; memberCount: number; discussion: ReturnType<typeof useRoom> };
+type SalonProps = { user: User; room: Room; memberCount: number; discussion: ReturnType<typeof useRoom>; typing: ReturnType<typeof useTyping> };
 
-export default function Salon({ user, room, memberCount, discussion }: SalonProps) {
+export default function Salon({ user, room, memberCount, discussion, typing }: SalonProps) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [pending, setPending] = useState<Record<string, boolean>>({});
@@ -52,9 +53,17 @@ export default function Salon({ user, room, memberCount, discussion }: SalonProp
           );
         })}
       </div>
+      {typing.typists.length > 0 && <p className="notes-hint">
+        {users.filter((member) => typing.typists.includes(member.id)).map((member) => member.username).join(", ")}
+        {typing.typists.length === 1 ? " écrit…" : " écrivent…"}
+      </p>}
       <form className="composer" onSubmit={sendMessage}>
         <label className="sr-only" htmlFor="message">Message dans {room.name}</label>
-        <input id="message" type="text" autoComplete="off" maxLength={2000} placeholder={`Écrire dans # ${room.name}…`} value={draft} onChange={(event) => setDrafts((current) => ({ ...current, [room.id]: event.target.value }))} />
+        <input id="message" type="text" autoComplete="off" maxLength={2000} placeholder={`Écrire dans # ${room.name}…`} value={draft} onChange={(event) => {
+          const text = event.target.value;
+          setDrafts((current) => ({ ...current, [room.id]: text }));
+          if (text.trim()) typing.notify();
+        }} />
         <button className="send-button" type="submit" disabled={!draft.trim() || pending[room.id]}>Envoyer <span aria-hidden="true">↗</span></button>
       </form>
       {(errors[room.id] || discussion.error) && <p role="alert">{errors[room.id] || discussion.error}</p>}

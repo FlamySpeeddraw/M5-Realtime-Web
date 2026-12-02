@@ -27,20 +27,43 @@ function roomError(socket, id) {
   if (room.staffOnly && socket.data.user.role !== "staff") return fail("FORBIDDEN", "Salon réservé au staff.");
 }
 
+function present(id) {
+  const members = io.sockets.adapter.rooms.get(channel(id)) ?? [];
+  return [...new Set([...members].map((socketId) => io.sockets.sockets.get(socketId).data.user.id))];
+}
+
+function publishPresence(id) {
+  io.to(channel(id)).emit("presence:update", { room: id, present: present(id) });
+}
+
 io.on("connection", (socket) => {
+  socket.on("disconnecting", () => {
+    const affected = [...socket.rooms].filter((room) => room.startsWith("chat:"));
+    queueMicrotask(() => affected.forEach((room) => publishPresence(room.slice(5))));
+  });
+  socket.on("typing:start", (payload) => {
+    const id = payload?.room;
+    if (typeof id !== "string" || !socket.rooms.has(channel(id))) return;
+    socket.to(channel(id)).volatile.emit("typing:update", { room: id, userId: socket.data.user.id });
+  });
+
   socket.on("room:join", (payload, ack) => {
     if (typeof ack !== "function") return;
     const id = payload?.room;
     const error = roomError(socket, id);
     if (error) return ack(error);
     socket.join(channel(id));
-    ack(ok({ messages: rooms.get(id).messages }));
+    ack(ok({ messages: rooms.get(id).messages, present: present(id) }));
+    publishPresence(id);
   });
 
   socket.on("room:leave", (payload, ack) => {
     const id = payload?.room;
     const error = roomError(socket, id);
-    if (!error) socket.leave(channel(id));
+    if (!error && socket.rooms.has(channel(id))) {
+      socket.leave(channel(id));
+      publishPresence(id);
+    }
     if (typeof ack === "function") ack(error ?? ok({}));
   });
 
