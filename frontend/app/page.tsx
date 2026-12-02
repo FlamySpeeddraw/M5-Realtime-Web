@@ -1,1 +1,1 @@
-﻿export { default } from "./components/WebSocketChat";
+﻿export { default } from "./components/LocalWorkspace";
