@@ -1,6 +1,7 @@
 const { createHmac, scrypt, timingSafeEqual } = require("node:crypto");
 const { promisify } = require("node:util");
 const { users } = require("../shared/catalog.json");
+const { visibleRooms } = require("./access");
 
 const secret = process.env.JWT_SECRET;
 if (!secret || Buffer.byteLength(secret) < 32) throw new Error("JWT_SECRET doit contenir au moins 32 octets.");
@@ -50,7 +51,7 @@ async function login(req, res) {
   const iat = now();
   const exp = iat + 3600;
   const unsigned = encode({ alg: "HS256", typ: "JWT" }) + "." + encode({ sub: user.id, iat, exp });
-  res.json({ user, expiresAt: exp * 1000, token: unsigned + "." + sign(unsigned).toString("base64url") });
+  res.json({ user, rooms: visibleRooms(user), expiresAt: exp * 1000, token: unsigned + "." + sign(unsigned).toString("base64url") });
 }
 
 module.exports = { login, verify };

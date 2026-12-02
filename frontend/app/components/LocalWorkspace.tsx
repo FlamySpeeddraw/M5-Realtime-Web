@@ -10,11 +10,11 @@ import { useAuth } from "../contexts/auth-context";
 import { useTyping } from "../lib/use-typing";
 import { useRoom } from "../lib/use-room";
 import { useSocket } from "../lib/use-socket";
-import { rooms } from "../lib/chat-data";
+import type { Room } from "../lib/chat-data";
 import { users, type User } from "../lib/users";
 
 export default function Home() {
-  const { user, token, logout } = useAuth();
+  const { user, token, rooms, logout } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -33,13 +33,13 @@ export default function Home() {
       </main>
     );
   }
-  return <ChatWorkspace key={user.id} user={user} token={token} logout={logout} />;
+  if (!rooms.length) return <p role="status">Aucun salon disponible.</p>;
+  return <ChatWorkspace key={user.id} user={user} token={token} availableRooms={rooms} logout={logout} />;
 }
 
-function ChatWorkspace({ user, token, logout }: { user: User; token: string; logout: (notice?: string) => void }) {
+function ChatWorkspace({ user, token, availableRooms, logout }: { user: User; token: string; availableRooms: Room[]; logout: (notice?: string) => void }) {
   const { socket, status } = useSocket(token, logout);
   const [activeRoom, setActiveRoom] = useState("general");
-  const availableRooms = rooms.filter((item) => !item.staffOnly || user.role === "staff");
   const room = availableRooms.find((item) => item.id === activeRoom) ?? availableRooms[0];
   const discussion = useRoom(socket, room.id);
   const members = users.filter((member) => discussion.present.includes(member.id));

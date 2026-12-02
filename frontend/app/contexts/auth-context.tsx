@@ -3,11 +3,13 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { User } from "../lib/users";
+import type { Room } from "../lib/chat-data";
 
-type Session = { user: User; token: string; expiresAt: number };
+type Session = { user: User; rooms: Room[]; token: string; expiresAt: number };
 type AuthContextValue = {
   user: User | null;
   token: string | null;
+  rooms: Room[];
   notice: string;
   login: (username: string, password: string) => Promise<string | undefined>;
   logout: (notice?: string) => void;
@@ -50,7 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user: session?.user ?? null, token: session?.token ?? null, notice, login, logout }}>
+    <AuthContext.Provider value={{ user: session?.user ?? null, rooms: session?.rooms ?? [], token: session?.token ?? null, notice, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

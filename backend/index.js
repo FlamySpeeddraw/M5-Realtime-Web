@@ -2,8 +2,9 @@
 const { createServer } = require("node:http");
 const { Server } = require("socket.io");
 const { randomUUID } = require("node:crypto");
-const { users, rooms: catalogRooms } = require("../shared/catalog.json");
+const { rooms: catalogRooms } = require("../shared/catalog.json");
 const { login, verify } = require("./auth");
+const { canAccess } = require("./access");
 
 const origins = new Set((process.env.ALLOWED_ORIGINS ?? "http://localhost:3000,http://127.0.0.1:3000").split(",").map((origin) => origin.trim()).filter(Boolean));
 const originAllowed = (origin) => origin === undefined || origins.has(origin);
@@ -47,7 +48,7 @@ function roomError(socket, id) {
   if (typeof id !== "string") return fail("INVALID_PAYLOAD", "Salon requis.");
   const room = rooms.get(id);
   if (!room) return fail("ROOM_NOT_FOUND", "Salon inconnu.");
-  if (room.staffOnly && socket.data.user.role !== "staff") return fail("FORBIDDEN", "Salon réservé au staff.");
+  if (!canAccess(socket.data.user, id)) return fail("FORBIDDEN", "Accès au salon refusé.");
 }
 
 function present(id) {
@@ -71,7 +72,7 @@ io.on("connection", (socket) => {
   });
   socket.on("typing:start", (payload) => {
     const id = payload?.room;
-    if (typeof id !== "string" || !socket.rooms.has(channel(id))) return;
+    if (roomError(socket, id) || !socket.rooms.has(channel(id))) return;
     socket.to(channel(id)).volatile.emit("typing:update", { room: id, userId: socket.data.user.id });
   });
 
