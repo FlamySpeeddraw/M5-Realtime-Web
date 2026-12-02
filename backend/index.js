@@ -56,3 +56,16 @@ sockets.on("connection", (socket) => {
     for (const client of sockets.clients) if (client.author) emit(client, "message", message);
   });
 });
+
+const heartbeat = setInterval(() => {
+  for (const socket of sockets.clients) {
+    if (socket.alive === false) {
+      socket.terminate();
+    } else {
+      socket.alive = false;
+      socket.ping();
+    }
+  }
+}, 15000);
+sockets.on("connection", (socket) => socket.on("pong", () => { socket.alive = true; }));
+sockets.on("close", () => clearInterval(heartbeat));

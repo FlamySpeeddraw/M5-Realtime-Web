@@ -25,3 +25,7 @@ En ouvrant 3 comptes en simultanné et en envoyant un message sur l'un des compt
 Démarrage depuis la racine dans deux terminaux : `pnpm -C backend dev` puis `pnpm -C frontend dev`. Express écoute sur 3001 et Next.js sur 3000. Le navigateur utilise les URL relatives via la réécriture Next.js.
 
 Chaque onglet garde un GET ouvert. Chaque envoi coûte un POST, puis le flux pousse le message directement aux onglets, avec une latence liée au réseau et au proxy. La reconnexion EventSource transmet le dernier identifiant reçu via Last-Event-ID. Le serveur rejoue les messages disponibles avant de reprendre le flux. Après redémarrage, la mémoire et le compteur repartent de zéro. Un ancien curseur ne permet donc pas une reprise fiable entre deux processus.
+
+## Séance 4 — WebSocket natif
+
+Une seule connexion bidirectionnelle remplace le flux et les requêtes d’envoi. Le serveur fixe l’auteur après une introduction. La migration retire le rejeu de la v0 et la reconnexion automatique d’EventSource. Le heartbeat détecte les connexions mortes. Le port reste 3001 et le client peut configurer NEXT_PUBLIC_WS_URL.
