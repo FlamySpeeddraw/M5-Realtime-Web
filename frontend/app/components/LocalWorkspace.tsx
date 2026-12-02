@@ -47,7 +47,7 @@ function ChatWorkspace({ user, logout }: { user: User; logout: () => void }) {
 
   return (
     <div className="app-shell">
-      <Header user={user} logout={logout} /><p role="status">{status}</p>
+      <Header user={user} logout={logout} status={status} />
       <div className="workspace">
         <Menu user={user} room={room} availableRooms={availableRooms} members={members} onSelectRoom={setActiveRoom} />
         <main className="main-content">

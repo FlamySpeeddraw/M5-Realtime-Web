@@ -14,6 +14,7 @@ export default function Salon({ user, room, memberCount, discussion, typing }: S
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [pending, setPending] = useState<Record<string, boolean>>({});
+  const latest = discussion.latest;
   const draft = drafts[room.id] ?? "";
 
   async function sendMessage(event: SubmitEvent<HTMLFormElement>) {
@@ -30,7 +31,12 @@ export default function Salon({ user, room, memberCount, discussion, typing }: S
   return (
     <section className="chat-panel" aria-labelledby="room-title">
       <header className="chat-header"><div className="channel-icon" aria-hidden="true">#</div><div><h1 id="room-title">{room.name}</h1><p>{room.description}</p></div><span className="member-count">{memberCount} membres</span></header>
-      <div className="messages" role="log" aria-label={`Messages du salon ${room.name}`} aria-live="polite" tabIndex={0}>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {latest && latest.auteur !== user.id && <span key={latest.id}>
+          {users.find((member) => member.id === latest.auteur)?.username} : {latest.text}
+        </span>}
+      </div>
+      <div className="messages" role="region" aria-label={`Messages du salon ${room.name}`} tabIndex={0}>
         <div className="conversation-start"><span aria-hidden="true">#</span><h2>Bienvenue dans {room.name}</h2><p>C’est ici que la conversation commence.</p></div>
         <div className="date-divider"><span>Aujourd’hui</span></div>
         {discussion.messages.map((message) => {

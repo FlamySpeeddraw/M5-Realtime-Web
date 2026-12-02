@@ -29,3 +29,11 @@ Chaque onglet garde un GET ouvert. Chaque envoi coûte un POST, puis le flux pou
 ## Séance 4 — WebSocket natif
 
 Une seule connexion bidirectionnelle remplace le flux et les requêtes d’envoi. Le serveur fixe l’auteur après une introduction. La migration retire le rejeu de la v0 et la reconnexion automatique d’EventSource. Le heartbeat détecte les connexions mortes. Le port reste 3001 et le client peut configurer NEXT_PUBLIC_WS_URL.
+
+## Séances 5 et 6 — Socket.IO
+
+Socket.IO prend en charge les événements nommés, les salons, les accusés, le heartbeat et la reconnexion. La validation, la politique d'accès, l'historique et l’interface restent applicatifs. Le client redemande son salon à la reconnexion. Les historiques sont en mémoire et limités à 50 messages par salon.
+
+Le transport WebSocket passe par /socket.io/ sur le frontend, puis par le proxy Next.js vers Express sur 3001. BACKEND_URL configure la destination du proxy. NEXT_PUBLIC_SOCKET_URL permet de cibler une autre URL Socket.IO lors du développement du client.
+
+Contrôle applicatif du dépôt avec `$env:STAGE = "3"; node scripts/check-v2.js` sous PowerShell. Le script utilise le backend sur 3001 par défaut. Définir SOCKET_URL sur http://localhost:3000 vérifie aussi le proxy.

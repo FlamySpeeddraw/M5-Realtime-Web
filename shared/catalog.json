@@ -1,4 +1,4 @@
-﻿{
+{
   "users": [
     { "id": "1", "username": "Sacha", "role": "staff" },
     { "id": "2", "username": "Emma", "role": "user" },

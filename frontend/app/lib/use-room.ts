@@ -5,7 +5,7 @@ import type { Socket } from "socket.io-client";
 import type { Message } from "./chat-data";
 
 type Ack<T> = { ok: true; data: T } | { ok: false; message: string };
-type RoomState = { id: string; messages: Message[]; present: string[]; ready: boolean; error?: string };
+type RoomState = { id: string; messages: Message[]; present: string[]; ready: boolean; error?: string; latest?: Message };
 
 function append(messages: Message[], message: Message) {
   return messages.some((item) => item.id === message.id) ? messages : [...messages, message];
@@ -22,7 +22,7 @@ export function useRoom(socket: Socket, room: string) {
       socket.timeout(3000).emit("room:join", { room }, (error: Error | null, ack: Ack<{ messages: Message[]; present: string[] }>) => {
         if (!active) return;
         if (error || !ack.ok) {
-          setState({ id: room, messages: [], present: [], ready: false, error: error ? "Le salon ne répond pas." : !ack.ok ? ack.message : undefined });
+          setState({ id: room, messages: [], present: [], ready: false, error: error || ack.ok ? "Le salon ne répond pas." : ack.message });
           return;
         }
         setState({ id: room, messages: ack.data.messages, present: ack.data.present, ready: true });
@@ -31,7 +31,7 @@ export function useRoom(socket: Socket, room: string) {
     function onMessage(message: Message) {
       if (message.salon !== room) return;
       setState((previous) => previous?.id === room && previous.ready
-        ? { ...previous, messages: append(previous.messages, message) } : previous);
+        ? { ...previous, messages: append(previous.messages, message), latest: message } : previous);
     }
     function onPresence(event: { room: string; present: string[] }) {
       if (event.room !== room) return;
@@ -71,5 +71,5 @@ export function useRoom(socket: Socket, room: string) {
       ? { ...previous, messages: append(previous.messages, message) } : previous);
   }
 
-  return { present: current?.ready ? current.present : [], messages: current?.messages ?? [], ready: current?.ready ?? false, error: current?.error, send };
+  return { latest: current?.latest, present: current?.ready ? current.present : [], messages: current?.messages ?? [], ready: current?.ready ?? false, error: current?.error, send };
 }
