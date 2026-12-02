@@ -5,6 +5,9 @@ const { randomUUID } = require("node:crypto");
 const { rooms: catalogRooms } = require("../shared/catalog.json");
 const { login, verify } = require("./auth");
 const { canAccess } = require("./access");
+const { installValidation } = require("./protocol");
+const connections = new Map();
+const connectionLimit = 4;
 
 const origins = new Set((process.env.ALLOWED_ORIGINS ?? "http://localhost:3000,http://127.0.0.1:3000").split(",").map((origin) => origin.trim()).filter(Boolean));
 const originAllowed = (origin) => origin === undefined || origins.has(origin);
@@ -30,6 +33,11 @@ io.use((socket, next) => {
   if (!user) {
     const error = new Error(expired ? "Votre session a expiré." : "Session invalide.");
     error.data = { code: expired ? "AUTH_EXPIRED" : "AUTH_INVALID" };
+    return next(error);
+  }
+  if ((connections.get(user.id) ?? 0) >= connectionLimit) {
+    const error = new Error("Limite de connexions atteinte.");
+    error.data = { code: "CONNECTION_LIMIT" };
     return next(error);
   }
   socket.data.user = user;
@@ -61,11 +69,19 @@ function publishPresence(id) {
 }
 
 io.on("connection", (socket) => {
+  const { id: userId } = socket.data.user;
+  connections.set(userId, (connections.get(userId) ?? 0) + 1);
+  installValidation(socket, fail);
   const expiration = setTimeout(() => {
     socket.emit("session:expired");
     socket.disconnect(true);
   }, socket.data.exp * 1000 - Date.now());
-  socket.once("disconnect", () => clearTimeout(expiration));
+  socket.once("disconnect", () => {
+    clearTimeout(expiration);
+    const count = connections.get(userId) - 1;
+    if (count) connections.set(userId, count);
+    else connections.delete(userId);
+  });
   socket.on("disconnecting", () => {
     const affected = [...socket.rooms].filter((room) => room.startsWith("chat:"));
     queueMicrotask(() => affected.forEach((room) => publishPresence(room.slice(5))));

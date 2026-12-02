@@ -25,6 +25,10 @@ export function useSocket(token: string, logout: (notice?: string) => void) {
     function onError(error: Error & { data?: { code: string } }) {
       if (error.data?.code === "AUTH_EXPIRED") return onExpired();
       if (error.data?.code === "AUTH_INVALID") return logout("Session invalide. Reconnectez-vous.");
+      if (error.data?.code === "CONNECTION_LIMIT") {
+        setConnection({ connected: false, status: error.message });
+        return;
+      }
       setConnection({ connected: false, status: "Connexion impossible. Vérifiez le réseau et l’origine autorisée." });
     }
     function onReconnectFailed() {
