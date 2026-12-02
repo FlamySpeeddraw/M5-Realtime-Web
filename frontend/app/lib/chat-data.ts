@@ -17,4 +17,3 @@ export type NoteData = {
 
 export type Room = { id: string; name: string; description: string; staffOnly: boolean };
 
-

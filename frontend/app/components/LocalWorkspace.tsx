@@ -38,7 +38,7 @@ export default function Home() {
 }
 
 function ChatWorkspace({ user, token, availableRooms, logout }: { user: User; token: string; availableRooms: Room[]; logout: (notice?: string) => void }) {
-  const { socket, status } = useSocket(token, logout);
+  const { socket, connected, status, retry } = useSocket(token, logout);
   const [activeRoom, setActiveRoom] = useState("general");
   const room = availableRooms.find((item) => item.id === activeRoom) ?? availableRooms[0];
   const discussion = useRoom(socket, room.id);
@@ -47,7 +47,7 @@ function ChatWorkspace({ user, token, availableRooms, logout }: { user: User; to
 
   return (
     <div className="app-shell">
-      <Header user={user} logout={() => logout()} status={status} />
+      <Header user={user} logout={() => logout()} status={status} retry={connected ? undefined : retry} />
       <div className="workspace">
         <Menu user={user} room={room} availableRooms={availableRooms} members={members} onSelectRoom={setActiveRoom} />
         <main className="main-content">

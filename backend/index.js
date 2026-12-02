@@ -43,7 +43,10 @@ io.use((socket, next) => {
   socket.data.user = user;
   socket.data.exp = exp;
   connections.set(user.id, (connections.get(user.id) ?? 0) + 1);
+  let released = false;
   function release() {
+    if (released) return;
+    released = true;
     socket.conn.off("close", release);
     socket.off("disconnect", release);
     const count = connections.get(user.id) - 1;
@@ -125,7 +128,7 @@ io.on("connection", (socket) => {
   });
 
   socket.on("room:leave", (payload, ack) => {
-    const id = payload?.room;
+    const id = payload.room;
     const error = roomError(socket, id);
     if (!error && socket.rooms.has(channel(id))) {
       socket.leave(channel(id));

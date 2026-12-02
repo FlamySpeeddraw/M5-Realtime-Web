@@ -50,5 +50,5 @@ export function useSocket(token: string, logout: (notice?: string) => void) {
     };
   }, [socket, logout]);
 
-  return { socket, ...connection };
+  return { socket, ...connection, retry: () => socket.connect() };
 }
