@@ -1,32 +1,29 @@
 "use client";
 
-import { useRef, useState, type SubmitEvent } from "react";
-import { initialMessages, type Message, type Room } from "../lib/chat-data";
+import { useState, type SubmitEvent } from "react";
+import type { Room } from "../lib/chat-data";
 import { users, type User } from "../lib/users";
+import type { useRoom } from "../lib/use-room";
 import Avatar from "./Avatar";
 import { userStyles } from "../lib/user-styles";
 
-type SalonProps = { user: User; room: Room; memberCount: number };
+type SalonProps = { user: User; room: Room; memberCount: number; discussion: ReturnType<typeof useRoom> };
 
-export default function Salon({ user, room, memberCount }: SalonProps) {
-  const nextMessageNum = useRef(Math.max(...Object.values(initialMessages).flat().map((message) => message.num)) + 1);
-  const [messages, setMessages] = useState(initialMessages);
+export default function Salon({ user, room, memberCount, discussion }: SalonProps) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const [pending, setPending] = useState<Record<string, boolean>>({});
   const draft = drafts[room.id] ?? "";
 
-  function sendMessage(event: SubmitEvent<HTMLFormElement>) {
+  async function sendMessage(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft.trim() || (room.staffOnly && user.role !== "staff")) return;
-    const message: Message = {
-      id: crypto.randomUUID(),
-      num: nextMessageNum.current++,
-      salon: room.id,
-      auteur: user.id,
-      text: draft.trim(),
-      date: new Date().getTime(),
-    };
-    setMessages((current) => ({ ...current, [room.id]: [...current[room.id], message] }));
-    setDrafts((current) => ({ ...current, [room.id]: "" }));
+    if (!draft.trim() || pending[room.id]) return;
+    setPending((current) => ({ ...current, [room.id]: true }));
+    setErrors((current) => ({ ...current, [room.id]: undefined }));
+    const error = await discussion.send(draft);
+    setPending((current) => ({ ...current, [room.id]: false }));
+    setErrors((current) => ({ ...current, [room.id]: error }));
+    if (!error) setDrafts((current) => current[room.id] === draft ? { ...current, [room.id]: "" } : current);
   }
 
   return (
@@ -35,7 +32,7 @@ export default function Salon({ user, room, memberCount }: SalonProps) {
       <div className="messages" role="log" aria-label={`Messages du salon ${room.name}`} aria-live="polite" tabIndex={0}>
         <div className="conversation-start"><span aria-hidden="true">#</span><h2>Bienvenue dans {room.name}</h2><p>C’est ici que la conversation commence.</p></div>
         <div className="date-divider"><span>Aujourd’hui</span></div>
-        {messages[room.id].map((message) => {
+        {discussion.messages.map((message) => {
           const author = users.find((member) => member.id === message.auteur);
           const username = author?.username ?? "Utilisateur inconnu";
           return (
@@ -57,9 +54,10 @@ export default function Salon({ user, room, memberCount }: SalonProps) {
       </div>
       <form className="composer" onSubmit={sendMessage}>
         <label className="sr-only" htmlFor="message">Message dans {room.name}</label>
-        <input id="message" type="text" autoComplete="off" placeholder={`Écrire dans # ${room.name}…`} value={draft} onChange={(event) => setDrafts((current) => ({ ...current, [room.id]: event.target.value }))} />
-        <button className="send-button" type="submit" disabled={!draft.trim()}>Envoyer <span aria-hidden="true">↗</span></button>
+        <input id="message" type="text" autoComplete="off" maxLength={2000} placeholder={`Écrire dans # ${room.name}…`} value={draft} onChange={(event) => setDrafts((current) => ({ ...current, [room.id]: event.target.value }))} />
+        <button className="send-button" type="submit" disabled={!draft.trim() || pending[room.id]}>Envoyer <span aria-hidden="true">↗</span></button>
       </form>
+      {(errors[room.id] || discussion.error) && <p role="alert">{errors[room.id] || discussion.error}</p>}
     </section>
   );
 }

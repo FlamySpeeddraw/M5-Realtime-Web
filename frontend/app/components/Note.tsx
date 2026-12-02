@@ -33,7 +33,7 @@ export default function Note({ user, room }: NoteProps) {
       <div className="notes-header">
         <div>
           <span className="note-icon" aria-hidden="true">▤</span>
-          <h2 id="notes-title">Note du salon</h2>
+          <h2 id="notes-title">Note locale</h2>
           <span className="private-badge"># {room.name}</span>
         </div>
         {note.auteur && <span className="notes-hint" title={`Dernière modification : ${new Date(note.date).toLocaleString("fr-FR")}`}>
@@ -42,7 +42,7 @@ export default function Note({ user, room }: NoteProps) {
       </div>
       <label className="sr-only" htmlFor="notes">Note du salon {room.name}</label>
       <textarea id="notes" placeholder={`Les notes du salon # ${room.name}…`} value={note.text} onChange={(event) => updateNote(event.target.value)} />
-      <div className="notes-footer">Messages et notes conservés uniquement pendant cette session.</div>
+      <div className="notes-footer">Cette note est conservée pendant cette session, sur cet onglet.</div>
     </section>
   );
 }

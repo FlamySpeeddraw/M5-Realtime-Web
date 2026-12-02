@@ -7,6 +7,7 @@ import Menu from "./Menu";
 import Note from "./Note";
 import Salon from "./Salon";
 import { useAuth } from "../contexts/auth-context";
+import { useRoom } from "../lib/use-room";
 import { useSocket } from "../lib/use-socket";
 import { rooms } from "../lib/chat-data";
 import { users, type User } from "../lib/users";
@@ -35,10 +36,11 @@ export default function Home() {
 }
 
 function ChatWorkspace({ user, logout }: { user: User; logout: () => void }) {
-  const { status } = useSocket(user.id);
+  const { socket, status } = useSocket(user.id);
   const [activeRoom, setActiveRoom] = useState("general");
   const availableRooms = rooms.filter((item) => !item.staffOnly || user.role === "staff");
   const room = availableRooms.find((item) => item.id === activeRoom) ?? availableRooms[0];
+  const discussion = useRoom(socket, room.id);
   const members = users.filter((member) => !room.staffOnly || member.role === "staff");
 
   return (
@@ -47,7 +49,7 @@ function ChatWorkspace({ user, logout }: { user: User; logout: () => void }) {
       <div className="workspace">
         <Menu user={user} room={room} availableRooms={availableRooms} members={members} onSelectRoom={setActiveRoom} />
         <main className="main-content">
-          <Salon user={user} room={room} memberCount={members.length} />
+          <Salon user={user} room={room} memberCount={members.length} discussion={discussion} />
           <Note user={user} room={room} />
         </main>
       </div>
