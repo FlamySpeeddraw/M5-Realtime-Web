@@ -1,1 +1,1 @@
-﻿export { default } from "./components/SseChat";
+﻿export { default } from "./components/WebSocketChat";
